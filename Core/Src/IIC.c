@@ -48,6 +48,17 @@ static void IIC_Delay(void)
     }
 }
 
+static void IIC_SDA_SetMode(uint32_t mode)
+{
+    GPIO_InitTypeDef gpio = {0};
+
+    gpio.Pin = IIC_SDA_PIN;
+    gpio.Mode = mode;
+    gpio.Pull = GPIO_NOPULL;
+    gpio.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(GPIO_PORT_IIC, &gpio);
+}
+
 /*
 *********************************************************************************************************
 *	函 数 名: IIC_Start
@@ -134,6 +145,9 @@ uint8_t IIC_Read_Byte(uint8_t ack)
     uint8_t i;
     uint8_t value;
 
+    /* Release SDA while the peripheral drives the data bits. */
+    IIC_SDA_SetMode(GPIO_MODE_INPUT);
+
     /* 读到第1个bit为数据的bit7 */
     value = 0;
     for (i = 0; i < 8; i++)
@@ -148,6 +162,7 @@ uint8_t IIC_Read_Byte(uint8_t ack)
         IIC_SCL_0();
         IIC_Delay();
     }
+    IIC_SDA_SetMode(GPIO_MODE_OUTPUT_PP);
     if(ack==0)
         IIC_NAck();
     else
@@ -169,6 +184,7 @@ uint8_t IIC_Wait_Ack(void)
 
     IIC_SDA_1();	/* CPU释放SDA总线 */
     IIC_Delay();
+    IIC_SDA_SetMode(GPIO_MODE_INPUT);
     IIC_SCL_1();	/* CPU驱动SCL = 1, 此时器件会返回ACK应答 */
     IIC_Delay();
     if (IIC_SDA_READ())	/* CPU读取SDA口线状态 */
@@ -181,6 +197,8 @@ uint8_t IIC_Wait_Ack(void)
     }
     IIC_SCL_0();
     IIC_Delay();
+    IIC_SDA_SetMode(GPIO_MODE_OUTPUT_PP);
+    IIC_SDA_1();
     return re;
 }
 
@@ -237,8 +255,8 @@ void IIC_GPIO_Init(void)
 
     GPIO_InitStructure.Pin = IIC_SCL_PIN | IIC_SDA_PIN;
     GPIO_InitStructure.Speed = GPIO_SPEED_FREQ_HIGH;
-    GPIO_InitStructure.Mode = GPIO_MODE_OUTPUT_OD;  	/* 开漏输出 */
-    GPIO_InitStructure.Pull = GPIO_PULLUP;
+    GPIO_InitStructure.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStructure.Pull = GPIO_NOPULL;
     HAL_GPIO_Init(GPIO_PORT_IIC, &GPIO_InitStructure);
 
     /* 给一个停止信号, 复位IIC总线上的所有设备到待机模式 */
