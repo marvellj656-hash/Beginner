@@ -1,0 +1,6 @@
+cmake-build-*/
+.idea/
+.agents/
+.codex/
+*.bak
+*.log
