@@ -23,7 +23,6 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "dma.h"
 
 /* USER CODE END Includes */
 
@@ -37,7 +36,8 @@
 #define ADC_HIT_THRESHOLD     62U  /* Approximately 0.05 V at 3.3 V VDDA */
 #define ADC_REARM_THRESHOLD   31U  /* Rearm only after the signal returns low */
 #define LED_BLINK_OFF_MS      100U
-#define ADC_DMA_BUFFER_LEN    64U
+#define ADC_VDDA_MV           3300U
+#define ADC_FULL_SCALE        4095U
 
 /* USER CODE END PD */
 
@@ -49,13 +49,9 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-uint16_t adc_dma_buffer[2][ADC_DMA_BUFFER_LEN];
-static volatile uint8_t adc_dma_active_index = 0U;
-static volatile uint8_t adc_dma_ready[2] = {0U, 0U};
-volatile uint16_t adc_max = 0U;
+volatile uint16_t adc_raw = 0U;
+volatile uint32_t adc_millivolts = 0U;
 volatile uint32_t adc_hit_count = 0U;
-volatile uint32_t adc_dma_complete_count = 0U;
-volatile uint32_t adc_dma_error_count = 0U;
 
 /* USER CODE END PV */
 
@@ -94,7 +90,6 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-  MX_DMA_Init();
 
   /* USER CODE END SysInit */
 
@@ -108,14 +103,6 @@ int main(void)
     Error_Handler();
   }
 
-  if (HAL_ADC_Start_DMA(&hadc1,
-                        (uint32_t *)adc_dma_buffer[adc_dma_active_index],
-                        ADC_DMA_BUFFER_LEN) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  __HAL_DMA_DISABLE_IT(&hdma_adc1, DMA_IT_HT);
-
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -127,27 +114,14 @@ int main(void)
     /* USER CODE BEGIN 3 */
     static uint8_t adc_armed = 1U;
 
-    for (uint8_t buffer_index = 0U; buffer_index < 2U; buffer_index++)
+    if (HAL_ADC_Start(&hadc1) == HAL_OK)
     {
-      if (adc_dma_ready[buffer_index] != 0U)
+      if (HAL_ADC_PollForConversion(&hadc1, 10U) == HAL_OK)
       {
-        uint16_t block_max = 0U;
+        adc_raw = (uint16_t)HAL_ADC_GetValue(&hadc1);
+        adc_millivolts = ((uint32_t)adc_raw * ADC_VDDA_MV) / ADC_FULL_SCALE;
 
-        adc_dma_ready[buffer_index] = 0U;
-        for (uint32_t i = 0U; i < ADC_DMA_BUFFER_LEN; i++)
-        {
-          if (adc_dma_buffer[buffer_index][i] > block_max)
-          {
-            block_max = adc_dma_buffer[buffer_index][i];
-          }
-        }
-
-        if (block_max > adc_max)
-        {
-          adc_max = block_max;
-        }
-
-        if ((adc_armed != 0U) && (block_max >= ADC_HIT_THRESHOLD))
+        if ((adc_armed != 0U) && (adc_raw >= ADC_HIT_THRESHOLD))
         {
           adc_armed = 0U;
           adc_hit_count++;
@@ -156,11 +130,13 @@ int main(void)
           HAL_Delay(LED_BLINK_OFF_MS);
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_RESET);
         }
-        else if (block_max <= ADC_REARM_THRESHOLD)
+        else if (adc_raw <= ADC_REARM_THRESHOLD)
         {
           adc_armed = 1U;
         }
       }
+
+      (void)HAL_ADC_Stop(&hadc1);
     }
   }
   /* USER CODE END 3 */
@@ -212,41 +188,6 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-
-void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
-{
-  if (hadc->Instance == ADC1)
-  {
-    uint8_t completed_index = adc_dma_active_index;
-
-    if (HAL_ADC_Stop_DMA(hadc) != HAL_OK)
-    {
-      adc_dma_error_count++;
-      return;
-    }
-
-    adc_dma_ready[completed_index] = 1U;
-    adc_dma_complete_count++;
-    adc_dma_active_index ^= 1U;
-
-    if (HAL_ADC_Start_DMA(hadc,
-                          (uint32_t *)adc_dma_buffer[adc_dma_active_index],
-                          ADC_DMA_BUFFER_LEN) != HAL_OK)
-    {
-      adc_dma_error_count++;
-      return;
-    }
-    __HAL_DMA_DISABLE_IT(&hdma_adc1, DMA_IT_HT);
-  }
-}
-
-void HAL_ADC_ErrorCallback(ADC_HandleTypeDef *hadc)
-{
-  if (hadc->Instance == ADC1)
-  {
-    adc_dma_error_count++;
-  }
-}
 
 /* USER CODE END 4 */
 
