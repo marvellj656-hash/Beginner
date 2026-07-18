@@ -4,7 +4,7 @@
 /* 定义IIC总线连接的GPIO端口, 用户只需要修改下面4行代码即可任意改变SCL和SDA的引脚 */
 #define GPIO_PORT_IIC     GPIOB                       /* GPIO端口 */
 #define RCC_IIC_ENABLE    __HAL_RCC_GPIOB_CLK_ENABLE()       /* GPIO端口时钟 */
-#define IIC_SCL_PIN       OLED_SCL_Pin              /* JPC pin 3 / PB6 */
+#define IIC_SCL_PIN       OLED_SCL_Pin              /* PB3 */
 #define IIC_SDA_PIN       OLED_SDA_Pin              /* JPC pin 4 / PB7 */
 
 /* 定义读写SCL和SDA的宏，已增加代码的可移植性和可阅读性 */
