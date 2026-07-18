@@ -35,9 +35,10 @@
 /* USER CODE BEGIN PD */
 #define ADC_HIT_THRESHOLD     62U  /* Approximately 0.05 V at 3.3 V VDDA */
 #define ADC_REARM_THRESHOLD   31U  /* Rearm only after the signal returns low */
+
 #define LED_BLINK_OFF_MS      100U
 #define ADC_VDDA_MV           3300U
-#define ADC_FULL_SCALE        4095U
+#define ADC_FULL_SCALE        4095U    //2^12-1    resolution
 
 /* USER CODE END PD */
 
