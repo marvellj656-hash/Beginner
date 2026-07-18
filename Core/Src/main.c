@@ -23,6 +23,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "OLED.h"
 
 /* USER CODE END Includes */
 
@@ -104,6 +105,10 @@ int main(void)
     Error_Handler();
   }
 
+  OLED_Init();
+  OLED_ShowString(1U, 1U, "HITS:");
+  OLED_ShowNum(1U, 7U, adc_hit_count, 10U);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -130,6 +135,7 @@ int main(void)
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_SET);
           HAL_Delay(LED_BLINK_OFF_MS);
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_RESET);
+          OLED_ShowNum(1U, 7U, adc_hit_count, 10U);
         }
         else if (adc_raw <= ADC_REARM_THRESHOLD)
         {
