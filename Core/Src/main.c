@@ -19,7 +19,6 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "adc.h"
-#include "usart.h"
 #include "gpio.h"
 
 /* Private includes ----------------------------------------------------------*/
@@ -35,11 +34,10 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define ADC_HIT_THRESHOLD     300U  /* Approximately 0.05 V at 3.3 V VDDA */
-#define HIT_COOLDOWN_MS       200U
+#define ADC_HIT_THRESHOLD     62U  /* Approximately 0.05 V at 3.3 V VDDA */
+#define ADC_REARM_THRESHOLD   31U  /* Rearm only after the signal returns low */
 #define LED_BLINK_OFF_MS      100U
 #define ADC_DMA_BUFFER_LEN    64U
-#define UART_REPORT_MS        100U
 
 /* USER CODE END PD */
 
@@ -103,7 +101,6 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_ADC1_Init();
-  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
 
   if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK)
@@ -128,8 +125,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    static uint32_t last_hit_tick = (uint32_t)(0U - HIT_COOLDOWN_MS);
-    static uint32_t last_uart_report_tick = 0U;
+    static uint8_t adc_armed = 1U;
 
     for (uint8_t buffer_index = 0U; buffer_index < 2U; buffer_index++)
     {
@@ -151,36 +147,20 @@ int main(void)
           adc_max = block_max;
         }
 
-        if ((block_max >= ADC_HIT_THRESHOLD) &&
-            ((uint32_t)(HAL_GetTick() - last_hit_tick) >= HIT_COOLDOWN_MS))
+        if ((adc_armed != 0U) && (block_max >= ADC_HIT_THRESHOLD))
         {
-          last_hit_tick = HAL_GetTick();
+          adc_armed = 0U;
           adc_hit_count++;
 
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_SET);
           HAL_Delay(LED_BLINK_OFF_MS);
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_RESET);
         }
+        else if (block_max <= ADC_REARM_THRESHOLD)
+        {
+          adc_armed = 1U;
+        }
       }
-    }
-
-    if ((uint32_t)(HAL_GetTick() - last_uart_report_tick) >= UART_REPORT_MS)
-    {
-      char tx_message[] = "max=0000\r\n";
-      uint16_t max_snapshot = adc_max;
-
-      last_uart_report_tick = HAL_GetTick();
-      adc_max = 0U;
-
-      tx_message[4] = (char)('0' + ((max_snapshot / 1000U) % 10U));
-      tx_message[5] = (char)('0' + ((max_snapshot / 100U) % 10U));
-      tx_message[6] = (char)('0' + ((max_snapshot / 10U) % 10U));
-      tx_message[7] = (char)('0' + (max_snapshot % 10U));
-
-      (void)HAL_UART_Transmit(&huart1,
-                              (uint8_t *)tx_message,
-                              (uint16_t)(sizeof(tx_message) - 1U),
-                              20U);
     }
   }
   /* USER CODE END 3 */
