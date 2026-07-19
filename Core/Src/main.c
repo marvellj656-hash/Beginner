@@ -52,6 +52,7 @@
 
 /* USER CODE BEGIN PV */
 volatile uint16_t adc_raw = 0U;
+volatile uint16_t adc_hit_strength = 0U;
 volatile uint32_t adc_millivolts = 0U;
 volatile uint32_t adc_hit_count = 0U;
 
@@ -107,7 +108,9 @@ int main(void)
 
   OLED_Init();
   OLED_ShowString(1U, 1U, "HITS:");
-  OLED_ShowNum(1U, 7U, adc_hit_count, 10U);
+  OLED_ShowNum(1U, 7U, adc_hit_count - 1, 10U);
+  OLED_ShowString(2U, 1U, "POWER:");
+  OLED_ShowNum(2U, 7U, adc_hit_strength - 65, 4U);
 
   /* USER CODE END 2 */
 
@@ -130,12 +133,14 @@ int main(void)
         if ((adc_armed != 0U) && (adc_raw >= ADC_HIT_THRESHOLD))
         {
           adc_armed = 0U;
+          adc_hit_strength = adc_raw;
           adc_hit_count++;
 
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_SET);
           HAL_Delay(LED_BLINK_OFF_MS);
           HAL_GPIO_WritePin(LED_CTRL_GPIO_Port, LED_CTRL_Pin, GPIO_PIN_RESET);
           OLED_ShowNum(1U, 7U, adc_hit_count, 10U);
+          OLED_ShowNum(2U, 7U, adc_hit_strength, 4U);
         }
         else if (adc_raw <= ADC_REARM_THRESHOLD)
         {
